@@ -1,22 +1,22 @@
 # ILM Sponsorship Manager
 
-Plugin WordPress berbasis *idempotency-first* untuk mengelola sistem sponsorship ILM Tours yang terintegrasi dengan produk WooCommerce, mulai dari pencatatan dana sponsor, pengajuan permintaan, alokasi unit, hingga pemenuhan akses ke penyedia eksternal (seperti Tutor LMS dan FooEvents).
+An idempotency-first WordPress plugin for managing ILM Tours' sponsorship workflow integrated with WooCommerce products—covering sponsor contribution intake, recipient requests, atomic unit allocation, and fulfillment to external providers (such as Tutor LMS and FooEvents).
 
-## Fitur Utama
+## Key Features
 
-- **Contributions** — Mencatat dana/unit sponsorship yang masuk melalui WooCommerce secara aman.
-- **Requests** — Menerima pengajuan sponsorship dari pengguna dengan pengecekan kelayakan (*eligibility*) untuk mencegah duplikasi.
-- **Allocations** — Mesin alokasi atomik berbasis transaksi untuk mendistribusikan unit yang tersedia ke pengajuan yang disetujui.
-- **Entitlements & Fulfillment** — Lapisan eksekusi ke penyedia eksternal dengan pengecekan `check_existing()` sebelum mengubah status.
-- **Manual Fulfillment Workflow** — Antarmuka admin untuk menyelesaikan entitlement berstatus `failed_permanent` dengan catatan audit dan `external_reference`.
-- **Notifications** — Notifikasi email HTML berbasis event untuk sponsor, penerima, dan admin.
-- **Refund Reconciliation** — Rekonsiliasi refund WooCommerce secara idempoten. Mengubah status menjadi `refunded_review` bila refund memotong unit yang sudah dialokasikan, tanpa mencabut akses pengguna secara otomatis.
-- **REST API & Webhooks** — Endpoint headless di namespace `/wp-json/ilm-sponsorship/v1` dengan verifikasi tanda tangan HMAC SHA256 untuk webhook masuk.
-- **WP-CLI** — Perintah CLI untuk inspeksi status dan pengujian internal.
+- **Contributions** — Safely records sponsorship funds and units arriving through WooCommerce.
+- **Requests** — Accepts sponsorship requests from users with eligibility checks to prevent duplicate claims.
+- **Allocations** — Atomic, transaction-safe allocation engine that distributes available units to approved requests.
+- **Entitlements & Fulfillment** — Execution layer that interacts with external providers, calling `check_existing()` before making state changes to prevent duplicates.
+- **Manual Fulfillment Workflow** — Admin workflow for resolving `failed_permanent` entitlements with audit logging and a required `external_reference`.
+- **Notifications** — Event-driven HTML email notifications for sponsors, recipients, and administrators.
+- **Refund Reconciliation** — Idempotent WooCommerce refund handling. Flags contributions as `refunded_review` if a refund cuts into allocated units, without automatically revoking user access.
+- **REST API & Webhooks** — Headless endpoints under `/wp-json/ilm-sponsorship/v1` with HMAC SHA256 signature verification for incoming webhooks.
+- **WP-CLI** — Built-in CLI commands for status checks and internal testing.
 
-## Arsitektur Data
+## Architecture
 
-Alur data berjalan searah dalam empat domain utama:
+Data flows unidirectionally through four core domains:
 
 ```text
 Contribution
@@ -28,53 +28,53 @@ Entitlement
 External Fulfillment
 ```
 
-Detail lengkap arsitektur dapat dilihat pada [ARCHITECTURE.md](ARCHITECTURE.md) dan riwayat perubahan pada [CHANGELOG.md](CHANGELOG.md).
+See [ARCHITECTURE.md](ARCHITECTURE.md) for full domain and reconciliation details, and [CHANGELOG.md](CHANGELOG.md) for version history.
 
-## Struktur Folder
+## Directory Structure
 
 ```text
 ilm-sponsorship-manager/
-├── ilm-sponsorship-manager.php   # Entry point plugin & registrasi hook aktivasi
-├── ARCHITECTURE.md               # Dokumentasi arsitektur domain & rekonsiliasi
-├── CHANGELOG.md                  # Catatan perubahan versi
-├── admin/                        # Halaman & tabel admin (Dashboard, Allocations, Quota, Refund Reviews, dll.)
+├── ilm-sponsorship-manager.php   # Plugin entry point & activation hooks
+├── ARCHITECTURE.md               # Domain architecture & refund reconciliation docs
+├── CHANGELOG.md                  # Version changelog
+├── admin/                        # Admin pages & list tables (Dashboard, Allocations, Quota, Refund Reviews, etc.)
 ├── includes/                     # Core engine (Activator, Allocation, Approval, REST API, Webhooks, CLI, Logger)
-│   └── integrations/             # Integrasi WooCommerce & halaman My Account
-├── public/                       # Shortcode frontend
-└── templates/                    # Template halaman produk WooCommerce (single & variable)
+│   └── integrations/             # WooCommerce & My Account integrations
+├── public/                       # Frontend shortcodes
+└── templates/                    # WooCommerce product templates (single & variable)
 ```
 
-## Instalasi & Persyaratan
+## Requirements & Installation
 
-- WordPress dengan PHP 8.0+
-- WooCommerce aktif (plugin diinisialisasi setelah `plugins_loaded`)
+- WordPress with PHP 8.0+
+- WooCommerce active (initialized on `plugins_loaded`)
 
-Langkah instalasi:
-1. Upload folder `ilm-sponsorship-manager` ke direktori `/wp-content/plugins/`.
-2. Aktifkan plugin melalui menu **Plugins** di WordPress Admin.
-3. Tabel database dan migrasi akan dijalankan secara otomatis saat aktivasi.
+Installation steps:
+1. Upload the `ilm-sponsorship-manager` folder to `/wp-content/plugins/`.
+2. Activate the plugin from the **Plugins** screen in WordPress Admin.
+3. Database tables and migrations run automatically on activation.
 
-## Penggunaan
+## Usage
 
 ### Shortcode
 
-- `[ilm_sponsorship_request_form]` — Menampilkan formulir pengajuan sponsorship di halaman frontend.
+- `[ilm_sponsorship_request_form]` — Renders the frontend sponsorship request form.
 
 ### REST API (`/wp-json/ilm-sponsorship/v1`)
 
-| Endpoint | Method | Fungsi |
+| Endpoint | Method | Description |
 | --- | --- | --- |
-| `/contributions`, `/contributions/{id}` | `GET` | Melihat daftar atau detail kontribusi |
-| `/requests`, `/requests/{id}` | `GET` | Melihat daftar atau detail pengajuan |
-| `/allocations`, `/allocations/{id}` | `GET` | Melihat daftar atau detail alokasi |
-| `/allocations/{id}/cancel` | `POST` | Membatalkan alokasi |
-| `/entitlements`, `/entitlements/{id}` | `GET` | Melihat daftar atau detail entitlement |
-| `/entitlements/{id}/retry` | `POST` | Mengulangi proses fulfillment |
-| `/entitlements/{id}/resolve` | `POST` | Menyelesaikan fulfillment secara manual |
-| `/refund-reviews` | `GET` | Melihat daftar review refund |
-| `/refund-reviews/{id}/dismiss` | `POST` | Mengabaikan peringatan refund |
-| `/refund-reviews/{id}/revocation` | `POST` | Menindaklanjuti pencabutan akses terkait refund |
-| `/webhooks/receive` | `POST` | Penerima webhook dengan validasi `X-ILM-Signature`, `X-ILM-Timestamp`, dan `X-ILM-Idempotency-Key` |
+| `/contributions`, `/contributions/{id}` | `GET` | List or retrieve contribution details |
+| `/requests`, `/requests/{id}` | `GET` | List or retrieve request details |
+| `/allocations`, `/allocations/{id}` | `GET` | List or retrieve allocation details |
+| `/allocations/{id}/cancel` | `POST` | Cancel an allocation |
+| `/entitlements`, `/entitlements/{id}` | `GET` | List or retrieve entitlement details |
+| `/entitlements/{id}/retry` | `POST` | Retry entitlement fulfillment |
+| `/entitlements/{id}/resolve` | `POST` | Manually resolve a failed entitlement |
+| `/refund-reviews` | `GET` | List refund review items |
+| `/refund-reviews/{id}/dismiss` | `POST` | Dismiss a refund review warning |
+| `/refund-reviews/{id}/revocation` | `POST` | Handle revocation follow-up for a refund |
+| `/webhooks/receive` | `POST` | Incoming webhook receiver validating `X-ILM-Signature`, `X-ILM-Timestamp`, and `X-ILM-Idempotency-Key` |
 
 ### WP-CLI
 
@@ -83,9 +83,9 @@ wp ilm sponsorship status
 wp ilm sponsorship create_test_contribution
 ```
 
-## Catatan Keamanan
+## Security Notes
 
-- **Webhook Secret:** Nilai `DEFAULT_SECRET` di `includes/class-webhooks.php` hanyalah placeholder untuk pengembangan lokal. Pada lingkungan produksi, **wajib** override menggunakan filter `ilm_sponsorship_webhook_secret` dengan secret kuat yang disimpan di `wp-config.php` atau environment variable:
+- **Webhook Secret:** `DEFAULT_SECRET` in `includes/class-webhooks.php` is strictly a local development placeholder. In production, **always** override it via the `ilm_sponsorship_webhook_secret` filter using a strong secret stored in `wp-config.php` or an environment variable:
 
 ```php
 add_filter( 'ilm_sponsorship_webhook_secret', function () {
@@ -93,5 +93,5 @@ add_filter( 'ilm_sponsorship_webhook_secret', function () {
 } );
 ```
 
-- Jangan pernah commit credential API, token, file dump database, atau log produksi ke repository.
-- Seluruh aksi perubahan state dilindungi nonce, capability check, sanitasi input, serta pencatatan audit log (tanpa menyimpan password atau API key).
+- Never commit API credentials, tokens, database dumps, or production logs to this repository.
+- All state-changing actions are protected with nonces, capability checks, input sanitization, and audit logging (passwords and API keys are never logged).
